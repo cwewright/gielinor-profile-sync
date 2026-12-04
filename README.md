@@ -91,6 +91,7 @@ Construction supply checklist stays available below.
 - Achievement Diary task counts, tier completion, and separately claimed rewards
 - Named diary task completion, captured automatically when you open each region's diary journal and retained for that character after it closes
 - Current Slayer assignment, remaining count, assigned area, points, and task streak
+- Farming Guild Seed Vault contents and last observed time after opening the vault
 - Bank, inventory, and equipment snapshots with freshness metadata
 - Grand Exchange offers and RuneLite price estimates
 - A player appearance descriptor and compact local-player model for private avatars

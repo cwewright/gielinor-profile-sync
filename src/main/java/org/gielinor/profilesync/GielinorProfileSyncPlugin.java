@@ -90,7 +90,7 @@ import net.runelite.client.util.Text;
 public class GielinorProfileSyncPlugin extends Plugin
 {
 	static final String CONFIG_GROUP = "gielinor-profile-sync";
-	private static final String PLUGIN_VERSION = "0.1.18";
+	private static final String PLUGIN_VERSION = "0.1.21";
 	private static final int SCHEMA_VERSION = 1;
 	private static final int LOGIN_SETTLE_TICKS = 5;
 	private static final int MODEL_SAMPLE_INTERVAL_TICKS = 10;
@@ -163,6 +163,8 @@ public class GielinorProfileSyncPlugin extends Plugin
 	private final PlayerModelVariantLibrary modelVariantLibrary = new PlayerModelVariantLibrary();
 	private String lastRsn = "";
 	private CachedContainer lastGoodBank;
+	private CachedContainer lastGoodSeedVault;
+	private boolean seedVaultDirty = true;
 	private CachedContainer lastGoodInventory;
 	private CachedContainer lastGoodEquipment;
 	private final CachedContainer[] lastGoodSailingCargo = new CachedContainer[SAILING_CARGO_INVENTORIES.length];
@@ -463,6 +465,11 @@ public class GielinorProfileSyncPlugin extends Plugin
 		{
 			diaryJournalPendingTicks = 3;
 		}
+		if (event.getGroupId() == InterfaceID.SEED_VAULT)
+		{
+			seedVaultDirty = true;
+			ticksSinceExport = Math.max(10, config.exportIntervalTicks());
+		}
 		if (isBankInterface(event.getGroupId()))
 		{
 			bankInterfaceOpen = true;
@@ -516,7 +523,12 @@ public class GielinorProfileSyncPlugin extends Plugin
 		{
 			planInventoryDirty = true;
 		}
-		if (containerId == InventoryID.BANK || containerId == InventoryID.INV || containerId == InventoryID.WORN || isSailingCargoContainer(containerId))
+		if (containerId == InventoryID.SEED_VAULT)
+		{
+			seedVaultDirty = true;
+		}
+		if (containerId == InventoryID.BANK || containerId == InventoryID.INV || containerId == InventoryID.WORN
+			|| containerId == InventoryID.SEED_VAULT || isSailingCargoContainer(containerId))
 		{
 			ticksSinceExport = Math.max(10, config.exportIntervalTicks());
 		}
@@ -737,6 +749,15 @@ public class GielinorProfileSyncPlugin extends Plugin
 		putContainer(snapshot, "inventory", inventory);
 		putContainer(snapshot, "equipment", equipment);
 		putContainer(snapshot, "bank", bank);
+		Widget vaultFrame = client.getWidget(InterfaceID.SeedVault.FRAME);
+		Map<String, Object> vault = seedVaultDirty && vaultFrame != null && !vaultFrame.isHidden()
+			? buildContainer(InventoryID.SEED_VAULT) : Collections.emptyMap();
+		if (Boolean.TRUE.equals(vault.get("loaded")))
+		{
+			seedVaultDirty = false;
+		}
+		lastGoodSeedVault = chooseContainer("seedVault", vault, lastGoodSeedVault, now, rsn);
+		putContainer(snapshot, "seedVault", lastGoodSeedVault);
 
 		List<Map<String, Object>> sailingCargo = new ArrayList<>(SAILING_CARGO_INVENTORIES.length);
 		for (int boatIndex = 0; boatIndex < SAILING_CARGO_INVENTORIES.length; boatIndex++)
@@ -1357,7 +1378,12 @@ public class GielinorProfileSyncPlugin extends Plugin
 			return new CachedContainer(memory.data, true, true, memory.lastSeenTimestamp);
 		}
 
-		Map<String, Object> previous = previousSnapshot;
+		CachedContainer saved = restoreContainer(key, previousSnapshot, rsn);
+		return saved != null ? saved : new CachedContainer(current, false, false, 0);
+	}
+
+	private CachedContainer restoreContainer(String key, Map<String, Object> previous, String rsn)
+	{
 		if (rsn.equals(previous.get("rsn")) && previous.get(key) instanceof Map)
 		{
 			@SuppressWarnings("unchecked")
@@ -1373,7 +1399,7 @@ public class GielinorProfileSyncPlugin extends Plugin
 			}
 		}
 
-		return new CachedContainer(current, false, false, 0);
+		return null;
 	}
 
 	private CachedContainer chooseSailingCargo(int boatIndex, Map<String, Object> current, CachedContainer memory, long now, String rsn)
@@ -1600,6 +1626,8 @@ public class GielinorProfileSyncPlugin extends Plugin
 		carpenterPoints.resetAccount();
 		minigameProgress.resetAccount();
 		lastGoodBank = null;
+		lastGoodSeedVault = null;
+		seedVaultDirty = true;
 		lastGoodInventory = null;
 		lastGoodEquipment = null;
 		Arrays.fill(lastGoodSailingCargo, null);
@@ -1630,13 +1658,23 @@ public class GielinorProfileSyncPlugin extends Plugin
 					return;
 				}
 				Object raw = saved.get("achievementDiaries");
-				if (raw instanceof Map && rsn.equals(saved.get("rsn")))
+				if (rsn.equals(saved.get("rsn")))
 				{
-					Object journals = ((Map<?, ?>) raw).get("journalObservations");
+					Object journals = raw instanceof Map ? ((Map<?, ?>) raw).get("journalObservations") : null;
+					CachedContainer restoredVault = restoreContainer("seedVault", saved, rsn);
 					clientThread.invokeLater(() -> {
 						if (rsn.equals(lastRsn))
 						{
-							diaryJournals.restore(journals);
+							if (journals != null)
+							{
+								diaryJournals.restore(journals);
+							}
+							if (restoredVault != null && (lastGoodSeedVault == null
+								|| restoredVault.lastSeenTimestamp > lastGoodSeedVault.lastSeenTimestamp))
+							{
+								lastGoodSeedVault = restoredVault;
+								ticksSinceExport = Math.max(10, config.exportIntervalTicks());
+							}
 						}
 					});
 				}
@@ -1655,6 +1693,8 @@ public class GielinorProfileSyncPlugin extends Plugin
 		lastRsn = rsn;
 		collectionLogSnapshots.activate(rsn);
 		lastGoodBank = null;
+		lastGoodSeedVault = null;
+		seedVaultDirty = true;
 		lastGoodInventory = null;
 		lastGoodEquipment = null;
 		Arrays.fill(lastGoodSailingCargo, null);

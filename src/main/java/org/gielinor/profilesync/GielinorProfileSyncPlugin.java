@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -41,6 +42,7 @@ import net.runelite.api.QuestState;
 import net.runelite.api.ScriptID;
 import net.runelite.api.Skill;
 import net.runelite.api.TileObject;
+import net.runelite.api.WorldType;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.DecorativeObjectDespawned;
@@ -54,6 +56,7 @@ import net.runelite.api.events.GroundObjectSpawned;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.ScriptPostFired;
 import net.runelite.api.events.StatChanged;
+import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.events.WallObjectDespawned;
 import net.runelite.api.events.WallObjectSpawned;
 import net.runelite.api.events.WidgetClosed;
@@ -90,12 +93,15 @@ import net.runelite.client.util.Text;
 public class GielinorProfileSyncPlugin extends Plugin
 {
 	static final String CONFIG_GROUP = "gielinor-profile-sync";
-	private static final String PLUGIN_VERSION = "0.1.21";
+	private static final String PLUGIN_VERSION = "0.1.22";
 	private static final int SCHEMA_VERSION = 1;
 	private static final int LOGIN_SETTLE_TICKS = 5;
 	private static final int MODEL_SAMPLE_INTERVAL_TICKS = 10;
 	private static final int PLAN_REFRESH_TICKS = 10;
 	private static final int COLLECTION_LOG_ENTRY_TITLE_INDEX = 0;
+	private static final EnumSet<WorldType> SEPARATE_PROGRESS_WORLDS = EnumSet.of(
+		WorldType.SEASONAL, WorldType.DEADMAN, WorldType.BETA_WORLD,
+		WorldType.TOURNAMENT_WORLD, WorldType.QUEST_SPEEDRUNNING);
 	private static final int[] SAILING_CARGO_INVENTORIES = {
 		InventoryID.SAILING_BOAT_1_CARGOHOLD,
 		InventoryID.SAILING_BOAT_2_CARGOHOLD,
@@ -128,6 +134,7 @@ public class GielinorProfileSyncPlugin extends Plugin
 	private final MinigameProgressTracker minigameProgress = new MinigameProgressTracker();
 	private final HunterRumourSnapshot hunterRumours = new HunterRumourSnapshot();
 	private final DiaryJournalSnapshot diaryJournals = new DiaryJournalSnapshot();
+	private volatile AchievementDiaryTaskSignals diaryTaskSignals;
 	private int diaryJournalPendingTicks;
 	private final CollectionLogAccountSnapshots collectionLogSnapshots = new CollectionLogAccountSnapshots();
 
@@ -224,6 +231,14 @@ public class GielinorProfileSyncPlugin extends Plugin
 		});
 		fileExecutor.execute(() ->
 		{
+			try
+			{
+				diaryTaskSignals = AchievementDiaryTaskSignals.load();
+			}
+			catch (IOException | RuntimeException e)
+			{
+				log.debug("Could not load the bundled diary task signals.", e);
+			}
 			try
 			{
 				HunterRumourGuide guide = HunterRumourGuide.load(gson);
@@ -535,6 +550,15 @@ public class GielinorProfileSyncPlugin extends Plugin
 	}
 
 	@Subscribe
+	public void onVarbitChanged(VarbitChanged event)
+	{
+		if (ticksLoggedIn >= LOGIN_SETTLE_TICKS && AchievementDiarySnapshot.isTaskCountVarbit(event.getVarbitId()))
+		{
+			ticksSinceExport = Math.max(10, config.exportIntervalTicks());
+		}
+	}
+
+	@Subscribe
 	public void onGameTick(GameTick event)
 	{
 		ticksSincePlanRefresh++;
@@ -793,7 +817,10 @@ public class GielinorProfileSyncPlugin extends Plugin
 		snapshot.put("grandExchange", grandExchange);
 		snapshot.put("grandExchangeAccountValueEstimate", getLong(grandExchange.get("accountValueEstimate")));
 		snapshot.put("quests", buildQuests());
-		Map<String, Object> diaries = AchievementDiarySnapshot.build(client::getVarbitValue);
+		AchievementDiaryTaskSignals taskSignals = diaryTaskSignals;
+		Map<String, Object> diaries = taskSignals != null && Collections.disjoint(client.getWorldType(), SEPARATE_PROGRESS_WORLDS)
+			? AchievementDiarySnapshot.build(client::getVarbitValue, taskSignals.reader(client::getVarpValue, client::getVarbitValue, now))
+			: AchievementDiarySnapshot.build(client::getVarbitValue);
 		diaries.put("journalObservations", diaryJournals.snapshot());
 		snapshot.put("achievementDiaries", diaries);
 		if (rsn.equals(previousSnapshot.get("rsn")))

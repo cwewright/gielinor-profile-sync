@@ -4,6 +4,8 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import net.runelite.api.gameval.VarbitID;
 
 final class AchievementDiarySnapshot
@@ -76,6 +78,10 @@ final class AchievementDiarySnapshot
 			tier(VarbitID.WILDERNESS_DIARY_HARD_COMPLETE, VarbitID.WILDERNESS_HARD_COUNT, VarbitID.WILDERNESS_HARD_REWARD, 10),
 			tier(VarbitID.WILDERNESS_DIARY_ELITE_COMPLETE, VarbitID.WILDERNESS_ELITE_COUNT, VarbitID.WILDERNESS_ELITE_REWARD, 7))
 	);
+	private static final Set<Integer> TASK_COUNT_VARBITS = REGIONS.stream()
+		.flatMap(region -> Arrays.stream(region.tiers))
+		.map(tier -> tier.countVarbit)
+		.collect(Collectors.toUnmodifiableSet());
 
 	private AchievementDiarySnapshot()
 	{
@@ -83,13 +89,23 @@ final class AchievementDiarySnapshot
 
 	static Map<String, Object> build(SignalReader reader)
 	{
+		return build(reader, (region, tier, count, total) -> Map.of());
+	}
+
+	static boolean isTaskCountVarbit(int id)
+	{
+		return TASK_COUNT_VARBITS.contains(id);
+	}
+
+	static Map<String, Object> build(SignalReader reader, TaskReader tasks)
+	{
 		Map<String, Object> result = new LinkedHashMap<>();
 		Map<String, Object> regions = new LinkedHashMap<>();
 		int completed = 0;
 		int known = 0;
 		for (RegionDefinition definition : REGIONS)
 		{
-			Map<String, Object> region = buildRegion(definition, reader);
+			Map<String, Object> region = buildRegion(definition, reader, tasks);
 			regions.put(definition.key, region);
 			Integer regionCompleted = (Integer) region.get("completedTierCount");
 			if (regionCompleted != null)
@@ -112,7 +128,7 @@ final class AchievementDiarySnapshot
 		return result;
 	}
 
-	private static Map<String, Object> buildRegion(RegionDefinition definition, SignalReader reader)
+	private static Map<String, Object> buildRegion(RegionDefinition definition, SignalReader reader, TaskReader tasks)
 	{
 		Map<String, Object> region = new LinkedHashMap<>();
 		region.put("name", definition.name);
@@ -120,8 +136,13 @@ final class AchievementDiarySnapshot
 		int known = 0;
 		for (int index = 0; index < definition.tiers.length; index++)
 		{
-			Map<String, Object> tier = buildTier(definition.tiers[index], reader);
-			region.put(TIER_NAMES.get(index), tier);
+			String tierName = TIER_NAMES.get(index);
+			TierDefinition tierDefinition = definition.tiers[index];
+			Map<String, Object> tier = buildTier(tierDefinition, reader);
+			Map<String, Object> completedTasks = tasks.read(definition.key, tierName,
+				(Integer) tier.get("completedTaskCount"), tierDefinition.totalTaskCount);
+			if (!completedTasks.isEmpty()) tier.put("tasks", completedTasks);
+			region.put(tierName, tier);
 			Boolean tierComplete = (Boolean) tier.get("tierComplete");
 			if (tierComplete != null)
 			{
@@ -207,6 +228,11 @@ final class AchievementDiarySnapshot
 	interface SignalReader
 	{
 		Integer read(int varbitId);
+	}
+
+	interface TaskReader
+	{
+		Map<String, Object> read(String region, String tier, Integer count, int total);
 	}
 
 	private static final class RegionDefinition

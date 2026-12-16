@@ -93,7 +93,7 @@ import net.runelite.client.util.Text;
 public class GielinorProfileSyncPlugin extends Plugin
 {
 	static final String CONFIG_GROUP = "gielinor-profile-sync";
-	private static final String PLUGIN_VERSION = "0.1.22";
+	private static final String PLUGIN_VERSION = "0.1.23";
 	private static final int SCHEMA_VERSION = 1;
 	private static final int LOGIN_SETTLE_TICKS = 5;
 	private static final int MODEL_SAMPLE_INTERVAL_TICKS = 10;
@@ -166,6 +166,7 @@ public class GielinorProfileSyncPlugin extends Plugin
 	private volatile Map<String, Object> previousSnapshot = Collections.emptyMap();
 	private int ticksLoggedIn;
 	private int ticksSinceExport;
+	private boolean valePointsChanged;
 	private int ticksSinceModelSample;
 	private final PlayerModelVariantLibrary modelVariantLibrary = new PlayerModelVariantLibrary();
 	private String lastRsn = "";
@@ -552,7 +553,16 @@ public class GielinorProfileSyncPlugin extends Plugin
 	@Subscribe
 	public void onVarbitChanged(VarbitChanged event)
 	{
-		if (ticksLoggedIn >= LOGIN_SETTLE_TICKS && AchievementDiarySnapshot.isTaskCountVarbit(event.getVarbitId()))
+		if (ticksLoggedIn < LOGIN_SETTLE_TICKS)
+		{
+			return;
+		}
+		if (event.getVarpId() == VarPlayerID.ENT_TOTEMS_RESEARCH_POINTS)
+		{
+			// Coalesce consecutive rummages and purchases into the next eligible snapshot.
+			valePointsChanged = true;
+		}
+		if (AchievementDiarySnapshot.isTaskCountVarbit(event.getVarbitId()))
 		{
 			ticksSinceExport = Math.max(10, config.exportIntervalTicks());
 		}
@@ -636,13 +646,14 @@ public class GielinorProfileSyncPlugin extends Plugin
 		}
 		requestAutomaticCaptureIfDue();
 
-		int interval = Math.max(10, config.exportIntervalTicks());
+		int interval = valePointsChanged ? 10 : Math.max(10, config.exportIntervalTicks());
 		if (ticksSinceExport < interval)
 		{
 			return;
 		}
 
 		ticksSinceExport = 0;
+		valePointsChanged = false;
 		exportSnapshot(player, rsn);
 	}
 
@@ -1652,6 +1663,7 @@ public class GielinorProfileSyncPlugin extends Plugin
 		pohSnapshots.resetAccount();
 		carpenterPoints.resetAccount();
 		minigameProgress.resetAccount();
+		valePointsChanged = false;
 		lastGoodBank = null;
 		lastGoodSeedVault = null;
 		seedVaultDirty = true;
@@ -1717,6 +1729,7 @@ public class GielinorProfileSyncPlugin extends Plugin
 		pohSnapshots.resetAccount();
 		carpenterPoints.resetAccount();
 		minigameProgress.resetAccount();
+		valePointsChanged = false;
 		lastRsn = rsn;
 		collectionLogSnapshots.activate(rsn);
 		lastGoodBank = null;

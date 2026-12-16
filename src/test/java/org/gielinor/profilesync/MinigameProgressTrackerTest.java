@@ -4,6 +4,18 @@ import org.junit.Test;
 import net.runelite.api.gameval.VarPlayerID;
 import static org.junit.Assert.*;
 public class MinigameProgressTrackerTest {
+ @Test public void valeResearchUsesSpendablePointsWithoutAnOpenShop() {
+  MinigameProgressTracker tracker = new MinigameProgressTracker();
+  for (int amount : new int[]{249, 250, 0}) {
+   Map<String, Object> snapshot = tracker.snapshot(
+    id -> id == VarPlayerID.ENT_TOTEMS_RESEARCH_POINTS ? amount : -1,
+    id -> -1, id -> null, 1000);
+   Map<?, ?> research = (Map<?, ?>) ((Map<?, ?>) snapshot.get("balances")).get("vale-totems:research");
+   assertEquals(amount, research.get("balance"));
+   assertEquals("account-variable", research.get("source"));
+   assertEquals(false, research.get("fromCache"));
+  }
+ }
  @Test public void parsesOnlyKnownVisibleShopFormats() {
   assertEquals(Integer.valueOf(1234),MinigameProgressTracker.parse("Points: <col=ffffff>1,234</col>",false));
   assertEquals(Integer.valueOf(0),MinigameProgressTracker.parse("Points: <col=ffffff>0</col><br>Wins: <col=ffffff>Lots!</col>",true));

@@ -32,7 +32,7 @@ public interface GielinorProfileSyncConfig extends Config
 	@ConfigItem(
 		keyName = "captureHotkey",
 		name = "Capture scene",
-		description = "Save the next rendered safe frame and its character context locally.",
+		description = "Save a cropped scene and character details locally. Other players and overlays may be visible.",
 		section = characterCaptures,
 		position = 0
 	)
@@ -56,7 +56,7 @@ public interface GielinorProfileSyncConfig extends Config
 	@ConfigItem(
 		keyName = "showFramingGuide",
 		name = "Show framing guide",
-		description = "Show the exact UI-free area that will be saved and highlight your character.",
+		description = "Preview the scene crop and highlight your character. Overlays can still appear.",
 		section = characterCaptures,
 		position = 2
 	)
@@ -81,7 +81,7 @@ public interface GielinorProfileSyncConfig extends Config
 	@ConfigItem(
 		keyName = "automaticCaptures",
 		name = "Automatic history captures",
-		description = "After explicit opt-in, save a scene about once per active hour when recent skill activity can label it.",
+		description = "Save a cropped scene at the selected interval after gaining XP. Other players and overlays may be visible.",
 		section = characterCaptures,
 		position = 4
 	)
@@ -116,11 +116,23 @@ public interface GielinorProfileSyncConfig extends Config
 		return 10;
 	}
 
+	@ConfigItem(
+		keyName = "automaticBankCaptures",
+		name = "After-bank captures",
+		description = "Save a scene after closing the bank until this character has two bank scenes. Other players and overlays may be visible.",
+		section = characterCaptures,
+		position = 8
+	)
+	default boolean automaticBankCaptures()
+	{
+		return false;
+	}
+
 	@Range(min = 30, max = 500)
 	@ConfigItem(
 		keyName = "captureRetention",
 		name = "Local capture limit",
-		description = "Maximum pending bundles; pruning preserves two bank scenes plus the newest scene for every tagged skill and owned vessel.",
+		description = "Pending scenes per character. Keeps two bank scenes and the latest scene for each skill and owned vessel.",
 		section = characterCaptures,
 		position = 7
 	)

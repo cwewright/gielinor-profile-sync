@@ -63,6 +63,11 @@ only shows a matching, unexpired plan up to 64 KiB and 80 items while logged in.
 Checkmarks are saved per character and plan revision in RuneLite settings.
 The plugin makes no network calls.
 
+- `appearance.modelVariants`: up to four distinct recently observed poses for
+  the current appearance, advertised by `playerModelVariants`. Samples include
+  only local-player mesh geometry, reset on account or appearance changes, and
+  never include exact location, world number, or other players.
+
 ## Items
 
 `inventory`, `equipment`, and `bank` each include `loaded`, `value`,

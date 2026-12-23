@@ -64,8 +64,18 @@ want to do.
 - Grand Exchange offers and RuneLite price estimates
 - A player appearance descriptor and compact local-player model for private avatars
 
-It deliberately does **not** export world number, coordinates, FPS, animation
-state, account credentials, Discord details, or other client telemetry.
+Profile exports omit world numbers, exact coordinates, FPS, account credentials
+and Discord details.
+
+### Optional scene photos
+
+Each cropped image has a local record of appearance, animation and pose,
+camera angle and zoom, and a broad map region when available. Other players
+and overlays may still appear in the picture. Review photos before sharing.
+
+Periodic skill photos and photos after closing the bank are separate settings.
+Both start off. The bank option stops once you have two bank scenes for that
+character. Each character has a separate folder for new photos.
 
 ### Where the file lives
 

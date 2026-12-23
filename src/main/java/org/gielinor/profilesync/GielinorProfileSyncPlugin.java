@@ -41,6 +41,7 @@ import net.runelite.api.QuestState;
 import net.runelite.api.ScriptID;
 import net.runelite.api.Skill;
 import net.runelite.api.TileObject;
+import net.runelite.api.WidgetNode;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.DecorativeObjectDespawned;
@@ -127,6 +128,7 @@ public class GielinorProfileSyncPlugin extends Plugin
 	private final HunterRumourSnapshot hunterRumours = new HunterRumourSnapshot();
 	private final DiaryJournalSnapshot diaryJournals = new DiaryJournalSnapshot();
 	private int diaryJournalPendingTicks;
+	private boolean restoringAccount;
 	private final CollectionLogAccountSnapshots collectionLogSnapshots = new CollectionLogAccountSnapshots();
 
 	@Inject
@@ -170,7 +172,7 @@ public class GielinorProfileSyncPlugin extends Plugin
 	private final CaptureActivityTracker captureActivityTracker = new CaptureActivityTracker();
 	private int ticksSinceAutomaticCapture;
 	private boolean automaticBankCapturePending;
-	private volatile int knownBankCaptureCount = -1;
+	private int knownBankCaptureCount = -1;
 
 	private final HotkeyListener captureHotkeyListener = new HotkeyListener(() -> config.captureHotkey())
 	{
@@ -226,18 +228,6 @@ public class GielinorProfileSyncPlugin extends Plugin
 			catch (IOException e)
 			{
 				log.warn("Could not initialize the local profile directory.", e);
-			}
-		});
-		fileExecutor.execute(() ->
-		{
-			try
-			{
-				knownBankCaptureCount = CaptureBundle.countSceneTag(getCaptureRootDirectory(), "bank", gson);
-			}
-			catch (IOException e)
-			{
-				knownBankCaptureCount = 0;
-				log.debug("Could not inspect existing character capture tags.", e);
 			}
 		});
 		keyManager.registerKeyListener(captureHotkeyListener);
@@ -445,7 +435,7 @@ public class GielinorProfileSyncPlugin extends Plugin
 		{
 			bankInterfaceOpen = false;
 			refreshBankContextWindow();
-			if (config.automaticCaptures() && knownBankCaptureCount >= 0 && knownBankCaptureCount < 2)
+			if (config.automaticBankCaptures() && knownBankCaptureCount >= 0 && knownBankCaptureCount < 2)
 			{
 				automaticBankCapturePending = true;
 			}
@@ -528,8 +518,10 @@ public class GielinorProfileSyncPlugin extends Plugin
 				{
 					rows.add(child == null ? "" : child.getText());
 				}
-				diaryJournals.observe(title.getText(), rows, System.currentTimeMillis());
-				ticksSinceExport = Math.max(10, config.exportIntervalTicks());
+				if (diaryJournals.observe(title.getText(), rows, System.currentTimeMillis()))
+				{
+					ticksSinceExport = Math.max(10, config.exportIntervalTicks());
+				}
 			}
 		}
 
@@ -543,7 +535,6 @@ public class GielinorProfileSyncPlugin extends Plugin
 		else
 		{
 			ticksSinceAutomaticCapture = 0;
-			automaticBankCapturePending = false;
 		}
 		if (ticksLoggedIn < LOGIN_SETTLE_TICKS)
 		{
@@ -560,7 +551,7 @@ public class GielinorProfileSyncPlugin extends Plugin
 		}
 
 		int interval = Math.max(10, config.exportIntervalTicks());
-		if (ticksSinceExport < interval)
+		if (restoringAccount || ticksSinceExport < interval)
 		{
 			return;
 		}
@@ -962,12 +953,18 @@ public class GielinorProfileSyncPlugin extends Plugin
 			return;
 		}
 
-		if (bankInterfaceOpen)
+		String rsn = localPlayer.getName();
+		if (!lastRsn.equals(rsn) || CaptureBundle.characterFolder(rsn) == null)
+		{
+			return;
+		}
+
+		if (captureBlocked())
 		{
 			client.addChatMessage(
 				ChatMessageType.GAMEMESSAGE,
 				"",
-				"Close the bank before capturing so no bank contents appear in the scene.",
+				"Close the bank or dialogue before capturing the scene.",
 				null
 			);
 			return;
@@ -994,6 +991,10 @@ public class GielinorProfileSyncPlugin extends Plugin
 		int logicalCanvasWidth = Math.max(1, client.getCanvasWidth());
 		int logicalCanvasHeight = Math.max(1, client.getCanvasHeight());
 		Rectangle logicalCaptureCrop = getCaptureCrop(logicalCanvasWidth, logicalCanvasHeight);
+		if (logicalCaptureCrop.isEmpty())
+		{
+			return;
+		}
 		Shape playerHull = localPlayer.getConvexHull();
 		Rectangle logicalPlayerBounds = playerHull == null ? null : playerHull.getBounds();
 		Map<String, Object> metadata = buildCaptureMetadata(captureId, trigger, localPlayer, vesselContext);
@@ -1003,6 +1004,14 @@ public class GielinorProfileSyncPlugin extends Plugin
 		drawManager.requestNextFrameListener(image ->
 		{
 			captureInProgress = false;
+			Player current = client.getLocalPlayer();
+			if (executor != fileExecutor || client.getGameState() != GameState.LOGGED_IN
+				|| current == null || !rsn.equals(current.getName()) || captureBlocked() || client.isMenuOpen()
+				|| client.getCanvasWidth() != logicalCanvasWidth || client.getCanvasHeight() != logicalCanvasHeight
+				|| !logicalCaptureCrop.equals(getCaptureCrop()))
+			{
+				return;
+			}
 			Rectangle imageCaptureCrop;
 			try
 			{
@@ -1031,12 +1040,15 @@ public class GielinorProfileSyncPlugin extends Plugin
 			{
 				try
 				{
-					CaptureBundle.write(getCapturePendingDirectory(), captureId, image, imageCaptureCrop, metadata, gson);
-					CaptureBundle.pruneDiverse(getCapturePendingDirectory(), retention, gson);
+					Filepath pending = getCaptureRootDirectory(rsn).join("pending");
+					CaptureBundle.write(pending, captureId, image, imageCaptureCrop, metadata, gson);
+					CaptureBundle.pruneDiverse(pending, retention, gson);
 					Object rawContext = metadata.get("context");
 					if (rawContext instanceof Map && "bank".equals(((Map<?, ?>) rawContext).get("sceneTag")))
 					{
-						knownBankCaptureCount = Math.max(0, knownBankCaptureCount) + 1;
+						clientThread.invokeLater(() -> {
+							if (rsn.equals(lastRsn)) { knownBankCaptureCount++; }
+						});
 					}
 					log.debug("Gielinor character history capture {} saved locally.", captureId);
 					clientThread.invokeLater(() -> client.addChatMessage(
@@ -1206,26 +1218,47 @@ public class GielinorProfileSyncPlugin extends Plugin
 		return captureInProgress;
 	}
 
-	private Filepath getCapturePendingDirectory() throws IOException
+	private boolean captureBlocked()
 	{
-		return getCaptureRootDirectory().join("pending");
+		if (bankInterfaceOpen) { return true; }
+		// Check active interfaces too, including those already open when the plugin started.
+		for (WidgetNode node : client.getComponentTable())
+		{
+			int id = node.getId();
+			if (isBankInterface(id) || id == InterfaceID.BANKPIN_KEYPAD || id == InterfaceID.BANKPIN_SETTINGS
+				|| id == InterfaceID.CHAT_LEFT || id == InterfaceID.CHAT_RIGHT || id == InterfaceID.CHATMENU
+				|| id == InterfaceID.MESSAGEBOX)
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
-	private Filepath getCaptureRootDirectory() throws IOException
+	private Filepath getCaptureRootDirectory(String rsn) throws IOException
 	{
-		return getPluginDirectory().join("captures");
+		return getPluginDirectory().join("captures").join(CaptureBundle.characterFolder(rsn));
 	}
 
 	private void requestAutomaticCaptureIfDue()
 	{
-		if (!config.automaticCaptures() || captureInProgress || bankInterfaceOpen || client.isMenuOpen())
+		if (captureInProgress || bankInterfaceOpen || client.isMenuOpen())
 		{
 			return;
 		}
+
+		boolean afterBank = System.currentTimeMillis() <= bankContextUntil;
 		if (automaticBankCapturePending)
 		{
 			automaticBankCapturePending = false;
-			requestCharacterCapture("scheduled");
+			if (afterBank && config.automaticBankCaptures() && knownBankCaptureCount >= 0 && knownBankCaptureCount < 2)
+			{
+				requestCharacterCapture("scheduled");
+			}
+			return;
+		}
+		if (!config.automaticCaptures() || afterBank)
+		{
 			return;
 		}
 
@@ -1565,8 +1598,27 @@ public class GielinorProfileSyncPlugin extends Plugin
 
 	private void resetAccount(String rsn)
 	{
+		knownBankCaptureCount = -1;
+		if (fileExecutor != null && CaptureBundle.characterFolder(rsn) != null)
+		{
+			fileExecutor.execute(() -> {
+				try
+				{
+					int count = CaptureBundle.countSceneTag(getCaptureRootDirectory(rsn), "bank", gson);
+					clientThread.invokeLater(() -> {
+						if (rsn.equals(lastRsn)) { knownBankCaptureCount = count; }
+					});
+				}
+				catch (IOException ex)
+				{
+					log.debug("Could not inspect bank scenes", ex);
+				}
+			});
+		}
 		diaryJournals.resetAccount();
-		if (fileExecutor != null)
+		// Wait for this character's file before the first write can replace it.
+		restoringAccount = fileExecutor != null;
+		if (restoringAccount)
 		{
 			fileExecutor.execute(() -> {
 				Map<String, Object> saved;
@@ -1574,22 +1626,28 @@ public class GielinorProfileSyncPlugin extends Plugin
 				{
 					saved = getExportStore().readAccount(rsn);
 				}
-				catch (IOException ex)
+				catch (IOException | RuntimeException ex)
 				{
-					log.debug("Could not restore diary observations", ex);
-					return;
+					log.debug("Could not restore account observations", ex);
+					saved = Collections.emptyMap();
 				}
-				Object raw = saved.get("achievementDiaries");
-				if (raw instanceof Map && rsn.equals(saved.get("rsn")))
-				{
-					Object journals = ((Map<?, ?>) raw).get("journalObservations");
-					clientThread.invokeLater(() -> {
-						if (rsn.equals(lastRsn))
+				Map<String, Object> profile = saved;
+				clientThread.invokeLater(() -> {
+					if (!rsn.equals(lastRsn))
+					{
+						return;
+					}
+					restoringAccount = false;
+					if (rsn.equals(profile.get("rsn")))
+					{
+						hunterRumours.restore(profile.get("hunterRumours"));
+						Object diaries = profile.get("achievementDiaries");
+						if (diaries instanceof Map)
 						{
-							diaryJournals.restore(journals);
+							diaryJournals.restore(((Map<?, ?>) diaries).get("journalObservations"));
 						}
-					});
-				}
+					}
+				});
 			});
 		}
 		ticksSinceModelSample = 0;

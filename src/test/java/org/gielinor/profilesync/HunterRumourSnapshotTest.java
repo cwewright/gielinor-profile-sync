@@ -13,6 +13,20 @@ import static org.junit.Assert.assertTrue;
 public class HunterRumourSnapshotTest
 {
 	@Test
+	public void restoresOwnTotalAfterAnotherCharacterExports()
+	{
+		HunterRumourSnapshot tracker = new HunterRumourSnapshot();
+		tracker.observe(ChatMessageType.GAMEMESSAGE, "You have completed 34 rumours for the Hunter Guild.", false, 100L);
+		Map<String, Object> first = tracker.snapshot();
+		tracker.resetAccount();
+		assertNull(tracker.snapshot().get("completionCount"));
+		tracker.observe(ChatMessageType.GAMEMESSAGE, "You have completed 9 rumours for the Hunter Guild.", false, 200L);
+		tracker.resetAccount();
+		tracker.restore(first);
+		assertEquals(34, tracker.snapshot().get("completionCount"));
+	}
+
+	@Test
 	public void exportsExplicitCompletionTotalsIncludingLegacyColoursAndCommas()
 	{
 		HunterRumourSnapshot tracker = new HunterRumourSnapshot();

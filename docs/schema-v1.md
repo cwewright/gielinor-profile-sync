@@ -54,6 +54,15 @@ minor plugin updates remain forwards-compatible.
   A vessel portrait requires a confirmed active owned boat. Images are bounded
   to 4 MiB, with recent bank, skill, and vessel examples retained when pruning.
 
+## Local plan checklist
+
+`runelite-plan.json` in the plugin data directory can contain a schema `1`
+Construction or Cooking checklist. The required `accountName` is the character
+the plan was published for. Plans without an owner stay hidden. The sidebar
+only shows a matching, unexpired plan up to 64 KiB and 80 items while logged in.
+Checkmarks are saved per character and plan revision in RuneLite settings.
+The plugin makes no network calls.
+
 ## Items
 
 `inventory`, `equipment`, and `bank` each include `loaded`, `value`,

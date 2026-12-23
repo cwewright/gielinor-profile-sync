@@ -21,19 +21,19 @@ final class DiaryJournalSnapshot
 		journals.clear();
 	}
 
-	void observe(String windowTitle, List<String> rows, long now)
+	boolean observe(String windowTitle, List<String> rows, long now)
 	{
 		if (!plain(windowTitle).startsWith("Achievement Diary") || rows.isEmpty() || rows.size() > 250)
 		{
-			return;
+			return false;
 		}
 		String title = plain(rows.get(0)).toLowerCase(Locale.ROOT);
 		String region = REGIONS.stream().filter(key -> title.startsWith(key.split("_")[0])).findFirst().orElse(null);
 		if (region == null)
 		{
-			return;
+			return false;
 		}
-		Map<String, Object> tiers = new LinkedHashMap<>();
+		Map<String, List<Map<String, Object>>> tiers = new LinkedHashMap<>();
 		List<Map<String, Object>> lines = null;
 		for (String row : rows)
 		{
@@ -53,13 +53,14 @@ final class DiaryJournalSnapshot
 				lines.add(line);
 			}
 		}
-		if (!tiers.isEmpty())
+		Object previous = journals.get(region);
+		if (tiers.values().stream().allMatch(List::isEmpty)
+			|| (previous instanceof Map && tiers.equals(((Map<?, ?>) previous).get("tiers"))))
 		{
-			Map<String, Object> journal = new LinkedHashMap<>();
-			journal.put("observedAt", now);
-			journal.put("tiers", tiers);
-			journals.put(region, journal);
+			return false;
 		}
+		journals.put(region, Map.of("observedAt", now, "tiers", tiers));
+		return true;
 	}
 
 	void restore(Object saved)

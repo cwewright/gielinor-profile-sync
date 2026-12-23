@@ -151,6 +151,7 @@ public class GielinorProfileSyncPlugin extends Plugin
 	private final AtomicBoolean planRefreshQueued = new AtomicBoolean();
 	private int ticksSincePlanRefresh;
 	private RunelitePlan activePlan;
+	private String planAccount;
 	private boolean planInventoryDirty = true;
 
 	private ExecutorService fileExecutor;
@@ -233,7 +234,6 @@ public class GielinorProfileSyncPlugin extends Plugin
 		keyManager.registerKeyListener(captureHotkeyListener);
 		keyManager.registerKeyListener(captureVesselHotkeyListener);
 		overlayManager.add(characterCaptureOverlay);
-		requestPlanRefresh();
 		log.info("Gielinor Profile Sync started.");
 	}
 
@@ -250,6 +250,7 @@ public class GielinorProfileSyncPlugin extends Plugin
 		}
 		runelitePlanPanel = null;
 		activePlan = null;
+		planAccount = null;
 		planInventoryDirty = true;
 		planRefreshQueued.set(false);
 		captureInProgress = false;
@@ -265,6 +266,10 @@ public class GielinorProfileSyncPlugin extends Plugin
 	@Subscribe
 	public void onGameStateChanged(GameStateChanged event)
 	{
+		if (event.getGameState() == GameState.LOGIN_SCREEN)
+		{
+			changePlanAccount(null);
+		}
 		if (event.getGameState() == GameState.LOADING || event.getGameState() == GameState.LOGIN_SCREEN)
 		{
 			pohSnapshots.clearScene();
@@ -482,12 +487,6 @@ public class GielinorProfileSyncPlugin extends Plugin
 	@Subscribe
 	public void onGameTick(GameTick event)
 	{
-		ticksSincePlanRefresh++;
-		if (ticksSincePlanRefresh >= PLAN_REFRESH_TICKS)
-		{
-			ticksSincePlanRefresh = 0;
-			requestPlanRefresh();
-		}
 		Player player = client.getLocalPlayer();
 		if (client.getGameState() != GameState.LOGGED_IN || player == null)
 		{
@@ -505,6 +504,16 @@ public class GielinorProfileSyncPlugin extends Plugin
 		if (!rsn.equals(lastRsn))
 		{
 			resetAccount(rsn);
+		}
+
+		if (!rsn.equals(planAccount))
+		{
+			changePlanAccount(rsn);
+		}
+		else if (++ticksSincePlanRefresh >= PLAN_REFRESH_TICKS)
+		{
+			ticksSincePlanRefresh = 0;
+			requestPlanRefresh();
 		}
 
 		if (diaryJournalPendingTicks > 0 && --diaryJournalPendingTicks == 0)
@@ -560,6 +569,20 @@ public class GielinorProfileSyncPlugin extends Plugin
 		exportSnapshot(player, rsn);
 	}
 
+	private void changePlanAccount(String rsn)
+	{
+		planAccount = rsn;
+		activePlan = null;
+		planInventoryDirty = true;
+		ticksSincePlanRefresh = 0;
+		RunelitePlanPanel panel = runelitePlanPanel;
+		if (panel != null)
+		{
+			SwingUtilities.invokeLater(() -> panel.setAccount(rsn));
+			if (rsn != null) { requestPlanRefresh(); }
+		}
+	}
+
 	private void requestPlanRefresh()
 	{
 		ExecutorService executor = fileExecutor;
@@ -574,11 +597,12 @@ public class GielinorProfileSyncPlugin extends Plugin
 			{
 				try
 				{
-					RunelitePlan plan = new RunelitePlanStore(getPluginDirectory()).read();
+					RunelitePlan saved = new RunelitePlanStore(getPluginDirectory()).read();
 					clientThread.invokeLater(() ->
 					{
 						if (runelitePlanPanel == panel)
 						{
+							RunelitePlan plan = saved != null && saved.belongsTo(planAccount) ? saved : null;
 							if (plan == null || activePlan == null || !plan.getRevision().equals(activePlan.getRevision()))
 							{
 								planInventoryDirty = true;
@@ -1652,12 +1676,6 @@ public class GielinorProfileSyncPlugin extends Plugin
 		}
 		ticksSinceModelSample = 0;
 		modelVariantLibrary.reset();
-		planInventoryDirty = true;
-		RunelitePlanPanel panel = runelitePlanPanel;
-		if (panel != null)
-		{
-			SwingUtilities.invokeLater(() -> { panel.resetSession(); panel.setAccount(rsn); });
-		}
 		hunterRumours.resetAccount();
 		pohSnapshots.resetAccount();
 		lastRsn = rsn;

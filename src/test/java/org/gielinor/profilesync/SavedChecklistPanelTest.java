@@ -36,8 +36,10 @@ public class SavedChecklistPanelTest
 			restarted.showInventory("revision-one", Collections.emptyMap());
 			assertEquals(0, checkboxes(restarted));
 			restarted.setAccount("Sailor B");
-			assertEquals(1, checkboxes(restarted));
+			restarted.showPlan(plan("revision-one"));
+			assertEquals(0, checkboxes(restarted));
 			restarted.setAccount("Sailor A");
+			restarted.showPlan(plan("revision-one"));
 			assertEquals(0, checkboxes(restarted));
 			restarted.showPlan(plan("revision-two"));
 			assertEquals(1, checkboxes(restarted));
@@ -49,6 +51,7 @@ public class SavedChecklistPanelTest
 	{
 		SwingUtilities.invokeAndWait(() -> {
 			RunelitePlanPanel panel = new RunelitePlanPanel();
+			panel.setAccount("Sailor A");
 			panel.showPlan(plan("layout"));
 			panel.setSize(PluginPanel.PANEL_WIDTH, 1400);
 			for (int pass = 0; pass < 3; pass++) { layout(panel); }
@@ -58,7 +61,7 @@ public class SavedChecklistPanelTest
 
 	private static RunelitePlan plan(String revision)
 	{
-		return new RunelitePlan("cooking:test", "cooking", "Prepare a useful batch of salmon", "Pack the required raw supplies before making your way to a range or fire.", "Cached bank evidence", revision, Instant.now(), Instant.now().plusSeconds(3600), Collections.singletonList(new RunelitePlan.Item("salmon", "Raw salmon", 1, 1, 0, "ready", "Bring the raw supply in your inventory.", false, "material")));
+		return new RunelitePlan("Sailor A", "cooking:test", "cooking", "Prepare a useful batch of salmon", "Pack the required raw supplies before making your way to a range or fire.", "Cached bank evidence", revision, Instant.now(), Instant.now().plusSeconds(3600), Collections.singletonList(new RunelitePlan.Item("salmon", "Raw salmon", 1, 1, 0, "ready", "Bring the raw supply in your inventory.", false, "material")));
 	}
 	private static int checkboxes(Container parent)
 	{

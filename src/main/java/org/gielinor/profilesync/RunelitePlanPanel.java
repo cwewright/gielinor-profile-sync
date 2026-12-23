@@ -63,7 +63,7 @@ final class RunelitePlanPanel extends PluginPanel
 			SwingUtilities.invokeLater(() -> showPlan(plan));
 			return;
 		}
-		if (plan == null)
+		if (plan == null || !plan.belongsTo(accountName))
 		{
 			currentPlan = null;
 			revision = null;
@@ -89,11 +89,8 @@ final class RunelitePlanPanel extends PluginPanel
 	void setAccount(String account)
 	{
 		accountName = account;
-		locallyChecked.clear();
-		manualOverrides.clear();
-		inventoryQuantities = null;
-		restoreProgress();
-		if (currentPlan != null) { renderPlan(); }
+		showChecked = false;
+		showPlan(null);
 	}
 
 	private void restoreProgress()
@@ -147,15 +144,7 @@ final class RunelitePlanPanel extends PluginPanel
 
 	void resetSession()
 	{
-		accountName = null;
-		showChecked = false;
-		locallyChecked.clear();
-		manualOverrides.clear();
-		inventoryQuantities = null;
-		if (currentPlan != null)
-		{
-			renderPlan();
-		}
+		setAccount(null);
 	}
 
 	private void renderEmpty()
@@ -163,9 +152,7 @@ final class RunelitePlanPanel extends PluginPanel
 		removeAll();
 		add(heading("SAILOR'S LOG", ColorScheme.BRAND_ORANGE));
 		add(title("Private plan"));
-		add(body("No checklist is waiting on this PC."));
-		add(body("Build a Construction or Cooking plan on Sailor's Log, send it to RuneLite, then choose Sync now in the Windows companion."));
-		add(note("Check off items here as you work through your plan."));
+		add(body(accountName == null ? "Log in to view your checklist." : "No active checklist for this character."));
 		finishRender();
 	}
 
@@ -216,7 +203,7 @@ final class RunelitePlanPanel extends PluginPanel
 		JCheckBox checkBox = new JCheckBox();
 		checkBox.setOpaque(false);
 		checkBox.setSelected(locallyChecked.contains(item.getId()));
-		checkBox.setToolTipText("Check or uncheck this supply on this PC");
+		checkBox.setToolTipText("Check or uncheck this supply for this character");
 		checkBox.addActionListener(event ->
 		{
 			manualOverrides.add(item.getId());

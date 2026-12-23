@@ -7,6 +7,7 @@ import java.util.List;
 
 final class RunelitePlan
 {
+	private final String accountName;
 	private final String planKey;
 	private final String theme;
 	private final String targetLabel;
@@ -18,6 +19,7 @@ final class RunelitePlan
 	private final List<Item> items;
 
 	RunelitePlan(
+		String accountName,
 		String planKey,
 		String theme,
 		String targetLabel,
@@ -28,6 +30,7 @@ final class RunelitePlan
 		Instant expiresAt,
 		List<Item> items)
 	{
+		this.accountName = accountName;
 		this.planKey = planKey;
 		this.theme = theme;
 		this.targetLabel = targetLabel;
@@ -37,6 +40,16 @@ final class RunelitePlan
 		this.updatedAt = updatedAt;
 		this.expiresAt = expiresAt;
 		this.items = Collections.unmodifiableList(new ArrayList<>(items));
+	}
+
+	boolean belongsTo(String rsn)
+	{
+		return rsn != null && normalize(accountName).equalsIgnoreCase(normalize(rsn));
+	}
+
+	private static String normalize(String name)
+	{
+		return name.replace('\u00a0', ' ').replace('_', ' ').trim();
 	}
 
 	String getPlanKey()

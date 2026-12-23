@@ -42,8 +42,8 @@ public class RunelitePlanProgressTest
 			assertTrue(labels(original).contains("All supplies are checked"));
 			original.resetSession();
 			RunelitePlanPanel restarted = new RunelitePlanPanel(new RunelitePlanProgress(new Gson(), settings::get, settings::put));
-			restarted.showPlan(plan("revision"));
 			restarted.setAccount("Captain");
+			restarted.showPlan(plan("revision"));
 			restarted.showInventory("revision", Map.of());
 			assertFalse(hasSupply(restarted));
 			((JButton) find(restarted, JButton.class)).doClick();
@@ -63,25 +63,35 @@ public class RunelitePlanProgressTest
 		});
 	}
 
-	@Test public void switchingCharactersDoesNotHideAnotherCharactersSupplies() throws Exception
+	@Test public void hidesPlanOnLogoutAndRestoresSavedChecksOnSameClient() throws Exception
 	{
 		Map<String, String> settings = new HashMap<>();
 		RunelitePlanProgress store = new RunelitePlanProgress(new Gson(), settings::get, settings::put);
-		store.write("First", "revision", Set.of("fish"), Set.of("fish"));
 		SwingUtilities.invokeAndWait(() -> {
 			RunelitePlanPanel panel = new RunelitePlanPanel(store);
-			panel.showPlan(plan("revision"));
-			panel.setAccount("First");
-			assertFalse(hasSupply(panel));
-			panel.resetSession();
-			panel.setAccount("Second");
+			RunelitePlan plan = plan("revision");
+			panel.showPlan(plan);
+			assertFalse(labels(panel).contains("Salmon"));
+			panel.setAccount("Captain");
+			panel.showPlan(plan);
 			assertTrue(hasSupply(panel));
+			panel.showInventory("revision", Map.of("raw salmon", 1));
+			panel.resetSession();
+			assertFalse(labels(panel).contains("Salmon"));
+			panel.setAccount("Captain");
+			panel.showPlan(plan);
+			assertTrue(labels(panel).contains("All supplies are checked"));
+			panel.setAccount("Second");
+			panel.showPlan(plan);
+			panel.showInventory("revision", Map.of("raw salmon", 1));
+			assertFalse(labels(panel).contains("Salmon"));
+			assertTrue(store.read("Second", "revision").checked.isEmpty());
 		});
 	}
 
 	private static RunelitePlan plan(String revision)
 	{
-		return new RunelitePlan("cooking:salmon", "cooking", "Salmon", "Cook one.", "Pantry", revision,
+		return new RunelitePlan("Captain", "cooking:salmon", "cooking", "Salmon", "Cook one.", "Pantry", revision,
 			Instant.now(), Instant.now().plusSeconds(3600), List.of(new RunelitePlan.Item("fish", "Raw salmon", 1, 1, 0, "ready", null, false, "material")));
 	}
 	private static boolean hasSupply(Container parent) { return find(parent, JCheckBox.class) != null; }

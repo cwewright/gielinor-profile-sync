@@ -39,6 +39,20 @@ public class RunelitePlanStoreTest
 	}
 
 	@Test
+	public void requiresTheCharacterThatPublishedThePlan() throws Exception
+	{
+		String json = validPlan("2026-10-03T20:00:00Z");
+		writePlan(json);
+		assertTrue(store().read().belongsTo("sailor_one"));
+		assertTrue(store().read().belongsTo("Sailor\u00a0One"));
+		assertTrue(!store().read().belongsTo("Other"));
+		writePlan(json.replace("accountName", "unbound"));
+		assertNull(store().read());
+		writePlan(json.replace("Sailor One", " "));
+		assertNull(store().read());
+	}
+
+	@Test
 	public void rejectsExpiredMalformedAndFractionalPlans() throws Exception
 	{
 		writePlan(validPlan("2026-09-03T19:59:59Z"));
@@ -81,6 +95,7 @@ public class RunelitePlanStoreTest
 	{
 		return "{\n" +
 			"  \"schemaVersion\": 1,\n" +
+			"  \"accountName\": \"Sailor One\",\n" +
 			"  \"planKey\": \"construction:oak-larder\",\n" +
 			"  \"theme\": \"construction\",\n" +
 			"  \"targetLabel\": \"Oak larder\",\n" +

@@ -51,7 +51,7 @@ want to do.
 ### What it exports
 
 - Skill levels and XP, including Sailing
-- A sidebar checklist for a Construction or Cooking plan saved by your companion app
+- A sidebar checklist for your logged-in character’s Construction or Cooking plan
 - Manual and opt-in automatic character-history scenes, including portraits of your own Sailing boats
 - Sailing boat names, fitted components, and observed cargo with freshness information
 - House furniture and room layouts observed while visiting your own house in building mode

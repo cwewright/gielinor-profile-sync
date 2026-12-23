@@ -91,10 +91,11 @@ public class RuneliteOrdersTest
 	{
 		RuneliteOrders orders = read(document());
 		RuneliteOrdersPanel panel = new RuneliteOrdersPanel();
-		RunelitePlan plan = new RunelitePlan("cooking:test", "cooking", "Salmon", "Cook one.", "Bank observed", "revision", NOW, NOW.plusSeconds(3600),
+		RunelitePlan plan = new RunelitePlan("Test Captain", "cooking:test", "cooking", "Salmon", "Cook one.", "Bank observed", "revision", NOW, NOW.plusSeconds(3600),
 			List.of(new RunelitePlan.Item("salmon", "Raw salmon", 1, 1, 0, "ready", null, false, "material")));
 		SwingUtilities.invokeAndWait(() ->
 		{
+			panel.setPlanAccount("Test Captain");
 			panel.showPlan(plan);
 			panel.showOrders(orders.cards, orders, true);
 			panel.showInventory("revision", Map.of("raw salmon", 1));
@@ -117,6 +118,14 @@ public class RuneliteOrdersTest
 		assertTrue(labels(panel).contains("Lowest skill at sync"));
 		SwingUtilities.invokeAndWait(panel::resetSession);
 		assertFalse(labels(panel).contains("Herblore"));
+		assertFalse(labels(panel).contains("Salmon"));
+		SwingUtilities.invokeAndWait(() -> {
+			panel.setPlanAccount("Other");
+			panel.showPlan(plan);
+			panel.showOrders(List.of(), null, true);
+		});
+		assertFalse(labels(panel).contains("Salmon"));
+		assertTrue(labels(panel).contains("No saved suggestions for this character"));
 	}
 
 	private static String labels(Container root)

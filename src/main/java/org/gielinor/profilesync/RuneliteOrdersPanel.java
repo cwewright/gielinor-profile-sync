@@ -100,7 +100,7 @@ final class RuneliteOrdersPanel extends PluginPanel
 		if (!loggedIn) { ordersPanel.add(copy("Log in to see your current assignments and suggestions.", Color.LIGHT_GRAY)); }
 		else
 		{
-			if (orders == null) { ordersPanel.add(copy("Sync the Windows companion to bring two quests and your lowest-skill ideas here. Current assignments update locally.", Color.LIGHT_GRAY)); }
+			if (orders == null) { ordersPanel.add(copy("No saved suggestions for this character. Current assignments update in game.", Color.LIGHT_GRAY)); }
 			else { ordersPanel.add(copy("Suggestions " + TIME.format(orders.updatedAt) + " · account snapshot " + TIME.format(orders.snapshotAt), Color.LIGHT_GRAY)); }
 			if (cards.isEmpty()) { ordersPanel.add(copy("No assignment has been observed yet. Check your Slayer task or Hunter whistle in-game.", Color.LIGHT_GRAY)); }
 			for (RuneliteOrders.Card card : cards)

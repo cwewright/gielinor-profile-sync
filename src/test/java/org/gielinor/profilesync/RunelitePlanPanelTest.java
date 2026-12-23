@@ -24,7 +24,7 @@ public class RunelitePlanPanelTest
 	public void rendersAReadOnlyPlanAndKeepsLocalChecks() throws Exception
 	{
 		RunelitePlan plan = new RunelitePlan(
-			"construction:test",
+			"Captain", "construction:test",
 			"construction",
 			"Oak <larder>",
 			"Build one useful upgrade.",
@@ -36,6 +36,7 @@ public class RunelitePlanPanelTest
 				new RunelitePlan.Item("planks", "Oak plank", 8, 8, 0, "ready", null, false, "material"),
 				new RunelitePlan.Item("hammer", "Hammer", 1, null, null, "unknown", "Verify at the bank", false, "tool")));
 		RunelitePlanPanel panel = new RunelitePlanPanel();
+		SwingUtilities.invokeAndWait(() -> panel.setAccount("Captain"));
 
 		SwingUtilities.invokeAndWait(() -> { panel.showPlan(plan); showChecked(panel); });
 		List<Component> firstRender = descendants(panel);
@@ -71,6 +72,7 @@ public class RunelitePlanPanelTest
 	{
 		RunelitePlan plan = cookingPlan("revision");
 		RunelitePlanPanel panel = new RunelitePlanPanel();
+		SwingUtilities.invokeAndWait(() -> panel.setAccount("Captain"));
 		SwingUtilities.invokeAndWait(() ->
 		{
 			panel.showPlan(plan);
@@ -97,6 +99,7 @@ public class RunelitePlanPanelTest
 	public void inventoryUpdatesRespectManualUnchecking() throws Exception
 	{
 		RunelitePlanPanel panel = new RunelitePlanPanel();
+		SwingUtilities.invokeAndWait(() -> panel.setAccount("Captain"));
 		SwingUtilities.invokeAndWait(() ->
 		{
 			panel.showPlan(cookingPlan("revision"));
@@ -111,6 +114,8 @@ public class RunelitePlanPanelTest
 		SwingUtilities.invokeAndWait(() ->
 		{
 			panel.resetSession();
+			panel.setAccount("Captain");
+			panel.showPlan(cookingPlan("revision"));
 			showChecked(panel);
 			panel.showInventory("revision", Collections.singletonMap("raw salmon", 2));
 		});
@@ -121,6 +126,7 @@ public class RunelitePlanPanelTest
 	public void newPlanClearsChecksAndIgnoresAnOldInventoryUpdate() throws Exception
 	{
 		RunelitePlanPanel panel = new RunelitePlanPanel();
+		SwingUtilities.invokeAndWait(() -> panel.setAccount("Captain"));
 		SwingUtilities.invokeAndWait(() ->
 		{
 			panel.showPlan(cookingPlan("old"));
@@ -150,7 +156,7 @@ public class RunelitePlanPanelTest
 
 	private static RunelitePlan cookingPlan(String revision)
 	{
-		return new RunelitePlan("cooking:salmon:2", "cooking", "2 × Salmon", "Range or fire", "Cached pantry",
+		return new RunelitePlan("Captain", "cooking:salmon:2", "cooking", "2 × Salmon", "Range or fire", "Cached pantry",
 			revision, Instant.now(), Instant.now().plusSeconds(3600), Arrays.asList(
 				new RunelitePlan.Item("raw salmon", "Raw salmon", 2, 401, 0, "ready", null, false, "material"),
 				new RunelitePlan.Item("range", "Range", 0, null, null, "unknown", null, false, "facility")));

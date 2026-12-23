@@ -138,6 +138,7 @@ final class RunelitePlanStore
 		}
 
 		return new RunelitePlan(
+			text(object, "accountName", 12),
 			text(object, "planKey", 160),
 			theme,
 			text(object, "targetLabel", 140),

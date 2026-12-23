@@ -25,6 +25,37 @@ public class CaptureBundleTest
 	public TemporaryFolder temporaryFolder = new TemporaryFolder();
 
 	@Test
+	public void separatesCharactersAndRefusesUnknownNamesOrViewports()
+	{
+		assertEquals("rsn-one_two", CaptureBundle.characterFolder("One\u00a0Two"));
+		assertEquals("rsn-second", CaptureBundle.characterFolder("Second"));
+		assertEquals(null, CaptureBundle.characterFolder("../other"));
+		assertEquals(null, CaptureBundle.characterFolder(null));
+		assertTrue(CaptureBundle.buildSafeCaptureCrop(0, 0, 0, 0, 800, 600, false).isEmpty());
+		assertTrue(CaptureBundle.buildSafeCaptureCrop(-5, 0, 512, 334, 800, 600, false).isEmpty());
+		GielinorProfileSyncConfig defaults = new GielinorProfileSyncConfig() {};
+		assertFalse(defaults.automaticCaptures());
+		assertFalse(defaults.automaticBankCaptures());
+	}
+
+	@Test
+	public void leavesUnrecognizedFilesOutOfRetention() throws Exception
+	{
+		Path pending = temporaryFolder.newFolder("unrelated").toPath();
+		Files.writeString(pending.resolve("other.json"), "{}");
+		Files.writeString(pending.resolve("other.png"), "unrelated");
+		String broken = captureId("broken");
+		Files.writeString(pending.resolve(broken + ".json"), "{");
+		Files.writeString(pending.resolve(broken + ".png"), "incomplete");
+		writeTaggedCapture(pending, testImage(), "scene", "adventure", null, 1_000L);
+		CaptureBundle.pruneDiverse(Filepath.Unchecked.getRooted(pending), 1, new Gson());
+		assertTrue(Files.exists(pending.resolve(captureId("scene") + ".json")));
+		assertTrue(Files.exists(pending.resolve("other.json")));
+		assertTrue(Files.exists(pending.resolve("other.png")));
+		assertTrue(Files.exists(pending.resolve(broken + ".json")));
+	}
+
+	@Test
 	public void buildsCentralResizableCropThatExcludesStandardUiEdges()
 	{
 		Rectangle crop = CaptureBundle.buildSafeCaptureCrop(0, 0, 1600, 1000, 1600, 1000, true);
@@ -274,19 +305,20 @@ public class CaptureBundleTest
 		BufferedImage image = testImage();
 		for (int index = 0; index < 3; index++)
 		{
-			String id = "capture-" + index;
+			String id = captureId("capture-" + index);
 			Map<String, Object> metadata = new LinkedHashMap<>();
 			metadata.put("captureId", id);
+			metadata.put("context", Map.of("sceneTag", "adventure"));
 			CaptureBundle.write(Filepath.Unchecked.getRooted(pending), id, image, null, metadata, new Gson());
 			Files.setLastModifiedTime(pending.resolve(id + ".json"), FileTime.fromMillis(1000L + index));
 		}
 
 		CaptureBundle.pruneDiverse(Filepath.Unchecked.getRooted(pending), 2, new Gson());
 
-		assertFalse(Files.exists(pending.resolve("capture-0.json")));
-		assertFalse(Files.exists(pending.resolve("capture-0.png")));
-		assertTrue(Files.exists(pending.resolve("capture-1.json")));
-		assertTrue(Files.exists(pending.resolve("capture-2.json")));
+		assertFalse(Files.exists(pending.resolve(captureId("capture-0") + ".json")));
+		assertFalse(Files.exists(pending.resolve(captureId("capture-0") + ".png")));
+		assertTrue(Files.exists(pending.resolve(captureId("capture-1") + ".json")));
+		assertTrue(Files.exists(pending.resolve(captureId("capture-2") + ".json")));
 	}
 
 	@Test
@@ -305,12 +337,12 @@ public class CaptureBundleTest
 		Gson gson = new Gson();
 		CaptureBundle.pruneDiverse(Filepath.Unchecked.getRooted(pending), 4, gson);
 
-		assertTrue(Files.exists(pending.resolve("bank-old.json")));
-		assertTrue(Files.exists(pending.resolve("bank-new.json")));
-		assertTrue(Files.exists(pending.resolve("fishing.json")));
-		assertTrue(Files.exists(pending.resolve("attack-new.json")));
-		assertFalse(Files.exists(pending.resolve("attack-old.json")));
-		assertFalse(Files.exists(pending.resolve("untagged-newest.json")));
+		assertTrue(Files.exists(pending.resolve(captureId("bank-old") + ".json")));
+		assertTrue(Files.exists(pending.resolve(captureId("bank-new") + ".json")));
+		assertTrue(Files.exists(pending.resolve(captureId("fishing") + ".json")));
+		assertTrue(Files.exists(pending.resolve(captureId("attack-new") + ".json")));
+		assertFalse(Files.exists(pending.resolve(captureId("attack-old") + ".json")));
+		assertFalse(Files.exists(pending.resolve(captureId("untagged-newest") + ".json")));
 		assertEquals(2, CaptureBundle.countSceneTag(Filepath.Unchecked.getRooted(captureRoot), "bank", gson));
 	}
 
@@ -327,10 +359,15 @@ public class CaptureBundleTest
 
 		CaptureBundle.pruneDiverse(Filepath.Unchecked.getRooted(pending), 2, new Gson());
 
-		assertFalse(Files.exists(pending.resolve("slot-1-old.json")));
-		assertTrue(Files.exists(pending.resolve("slot-1-new.json")));
-		assertTrue(Files.exists(pending.resolve("slot-2.json")));
-		assertFalse(Files.exists(pending.resolve("unconfirmed.json")));
+		assertFalse(Files.exists(pending.resolve(captureId("slot-1-old") + ".json")));
+		assertTrue(Files.exists(pending.resolve(captureId("slot-1-new") + ".json")));
+		assertTrue(Files.exists(pending.resolve(captureId("slot-2") + ".json")));
+		assertFalse(Files.exists(pending.resolve(captureId("unconfirmed") + ".json")));
+	}
+
+	private static String captureId(String label)
+	{
+		return java.util.UUID.nameUUIDFromBytes(label.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
 	}
 
 	private void writeTaggedCapture(
@@ -349,6 +386,7 @@ public class CaptureBundleTest
 			context.put("skillTag", skillTag);
 		}
 		Map<String, Object> metadata = new LinkedHashMap<>();
+		id = captureId(id);
 		metadata.put("captureId", id);
 		metadata.put("context", context);
 		CaptureBundle.write(Filepath.Unchecked.getRooted(pending), id, image, null, metadata, new Gson());
@@ -371,6 +409,7 @@ public class CaptureBundleTest
 		context.put("sceneTag", "vessel");
 		context.put("fleet", fleet);
 		Map<String, Object> metadata = new LinkedHashMap<>();
+		id = captureId(id);
 		metadata.put("captureId", id);
 		metadata.put("context", context);
 		CaptureBundle.write(Filepath.Unchecked.getRooted(pending), id, image, null, metadata, new Gson());

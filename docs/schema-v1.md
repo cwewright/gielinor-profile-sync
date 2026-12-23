@@ -57,9 +57,11 @@ minor plugin updates remain forwards-compatible.
 ## Local plan checklist
 
 `runelite-plan.json` in the plugin data directory can contain a schema `1`
-Construction or Cooking checklist from a companion app. The sidebar displays
-valid, unexpired plans up to 64 KiB and 80 items. Checkmarks stay local to the
-sidebar and reset with a new plan revision. The plugin makes no network calls.
+Construction or Cooking checklist. The required `accountName` is the character
+the plan was published for. Plans without an owner stay hidden. The sidebar
+only shows a matching, unexpired plan up to 64 KiB and 80 items while logged in.
+Checkmarks are saved per character and plan revision in RuneLite settings.
+The plugin makes no network calls.
 
 - `appearance.modelVariants`: up to four distinct recently observed poses for
   the current appearance, advertised by `playerModelVariants`. Samples include

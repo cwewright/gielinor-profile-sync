@@ -19,6 +19,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -37,6 +38,13 @@ final class CaptureBundle
 	{
 	}
 
+	static String characterFolder(String rsn)
+	{
+		if (rsn == null) { return null; }
+		String name = rsn.replace('\u00a0', ' ').trim().replace(' ', '_').toLowerCase(Locale.ROOT);
+		return name.matches("[a-z0-9_-]{1,12}") ? "rsn-" + name : null;
+	}
+
 	static Rectangle buildSafeCaptureCrop(
 		int viewportX,
 		int viewportY,
@@ -47,13 +55,11 @@ final class CaptureBundle
 		boolean resized
 	)
 	{
-		Rectangle canvas = new Rectangle(0, 0, Math.max(1, canvasWidth), Math.max(1, canvasHeight));
-		Rectangle viewport = viewportWidth > 0 && viewportHeight > 0
-			? new Rectangle(viewportX, viewportY, viewportWidth, viewportHeight).intersection(canvas)
-			: canvas;
-		if (viewport.width <= 0 || viewport.height <= 0)
+		Rectangle canvas = new Rectangle(0, 0, canvasWidth, canvasHeight);
+		Rectangle viewport = new Rectangle(viewportX, viewportY, viewportWidth, viewportHeight);
+		if (viewport.isEmpty() || !canvas.contains(viewport))
 		{
-			viewport = canvas;
+			return new Rectangle();
 		}
 		if (!resized)
 		{
@@ -259,6 +265,7 @@ final class CaptureBundle
 				.collect(Collectors.toList());
 		}
 
+		List<Filepath> complete = new ArrayList<>();
 		Set<Filepath> protectedManifests = new LinkedHashSet<>();
 		Set<String> protectedSkills = new LinkedHashSet<>();
 		Set<String> protectedVessels = new LinkedHashSet<>();
@@ -269,10 +276,19 @@ final class CaptureBundle
 			{
 				Map<String, Object> parsed = readManifest(manifest, gson);
 				Object rawContext = parsed == null ? null : parsed.get("context");
-				if (!(rawContext instanceof Map))
+				if (!(rawContext instanceof Map) || !(parsed.get("image") instanceof Map))
 				{
 					continue;
 				}
+				String id = String.valueOf(parsed.get("captureId"));
+				if (!id.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+					|| !manifest.getFileName().equals(id + ".json")
+					|| !(id + ".png").equals(((Map<?, ?>) parsed.get("image")).get("fileName"))
+					|| !pendingDirectory.join(id + ".png").isFile())
+				{
+					continue;
+				}
+				complete.add(manifest);
 				Map<String, Object> context = (Map<String, Object>) rawContext;
 				String sceneTag = context.get("sceneTag") instanceof String ? (String) context.get("sceneTag") : null;
 				String skillTag = context.get("skillTag") instanceof String ? (String) context.get("skillTag") : null;
@@ -301,14 +317,13 @@ final class CaptureBundle
 			}
 			catch (IOException | RuntimeException ignored)
 			{
-				// A malformed manifest is never selected as a diversity keeper, but the
-				// normal newest-first retention pass can still keep it for inspection.
+				// Leave unrecognized and incomplete files untouched.
 			}
 		}
 
 		int limit = Math.max(Math.max(1, retention), protectedManifests.size());
 		Set<Filepath> keep = new LinkedHashSet<>(protectedManifests);
-		for (Filepath manifest : manifests)
+		for (Filepath manifest : complete)
 		{
 			if (keep.size() >= limit)
 			{
@@ -316,7 +331,7 @@ final class CaptureBundle
 			}
 			keep.add(manifest);
 		}
-		for (Filepath manifest : manifests)
+		for (Filepath manifest : complete)
 		{
 			if (keep.contains(manifest))
 			{

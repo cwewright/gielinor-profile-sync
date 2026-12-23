@@ -61,7 +61,7 @@ Construction supply checklist stays available below.
 
 - Skill levels and XP, including Sailing
 - A small selection of distinct character poses for compatible avatar displays
-- A sidebar checklist for a Construction or Cooking plan saved by your companion app
+- A sidebar checklist for your logged-in character’s Construction or Cooking plan
 - Manual and opt-in automatic character-history scenes, including portraits of your own Sailing boats
 - Sailing boat names, fitted components, and observed cargo with freshness information
 - House furniture and room layouts observed while visiting your own house in building mode
@@ -76,8 +76,18 @@ Construction supply checklist stays available below.
 - Grand Exchange offers and RuneLite price estimates
 - A player appearance descriptor and compact local-player model for private avatars
 
-It deliberately does **not** export world number, coordinates, FPS, animation
-state, account credentials, Discord details, or other client telemetry.
+Profile exports omit world numbers, exact coordinates, FPS, account credentials
+and Discord details.
+
+### Optional scene photos
+
+Each cropped image has a local record of appearance, animation and pose,
+camera angle and zoom, and a broad map region when available. Other players
+and overlays may still appear in the picture. Review photos before sharing.
+
+Periodic skill photos and photos after closing the bank are separate settings.
+Both start off. The bank option stops once you have two bank scenes for that
+character. Each character has a separate folder for new photos.
 
 ### Where the file lives
 

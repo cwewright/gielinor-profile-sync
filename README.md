@@ -1,25 +1,11 @@
 # Gielinor Profile Sync
 
-Bring your RuneLite character into a personal OSRS planning dashboard.
-Gielinor Profile Sync keeps your progress, gear, and bank in a local snapshot as
-you play. Connect the optional **Sailor's Log** companion to find your next goal,
-put your supplies to work, and follow your progress between sessions.
+Gielinor Profile Sync saves your character's progress and gear to a local file
+as you play. Open your bank or a boat's cargo hold to include its contents.
+The plugin works on its own.
 
-[Open the dashboard](https://osrs.cwew.org/) ·
-[Windows companion download](https://osrs.cwew.org/#/sync) ·
-[Setup guide](https://github.com/cwewright/gielinor-profile-sync/wiki/Getting-started)
-
-## Get connected
-
-1. Install **Gielinor Profile Sync** from Plugin Hub in regular RuneLite, log in,
-   and open your bank.
-2. Sign in to Sailor's Log with Discord and download the Windows companion.
-3. Copy your **Profile ID** and create a **device upload key** on the website's
-   **Sync** page. Enter them in the companion, test the connection, and choose
-   **Sync now**.
-
-The website is free, with optional donations and no paid feature tiers. You do
-not need to join a Discord server to use your personal dashboard.
+The screenshots below show how the optional [Sailor's Log dashboard](https://osrs.cwew.org/)
+uses these exports.
 
 ## Your character and your next adventure
 
@@ -52,11 +38,6 @@ and access, compare destinations, and build a trip around the activities you
 want to do.
 
 ![The Gielinor Atlas showing activity filters, bank locations, and travel options](https://raw.githubusercontent.com/wiki/cwewright/gielinor-profile-sync/images/atlas-2026-11-09.jpg)
-
-These screenshots show the optional companion website. Visit the
-[full feature guide](https://github.com/cwewright/gielinor-profile-sync/wiki/Website-features)
-for quests, minigames, Construction, fleet planning, and more, including which
-in-game companion features are still in preview.
 
 ## Your data, your choice
 

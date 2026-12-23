@@ -100,6 +100,7 @@ public class GielinorProfileSyncPlugin extends Plugin
 	private final HunterRumourSnapshot hunterRumours = new HunterRumourSnapshot();
 	private final DiaryJournalSnapshot diaryJournals = new DiaryJournalSnapshot();
 	private int diaryJournalPendingTicks;
+	private boolean restoringAccount;
 	private final CollectionLogAccountSnapshots collectionLogSnapshots = new CollectionLogAccountSnapshots();
 
 	private ExecutorService fileExecutor;
@@ -374,8 +375,10 @@ public class GielinorProfileSyncPlugin extends Plugin
 				{
 					rows.add(child == null ? "" : child.getText());
 				}
-				diaryJournals.observe(title.getText(), rows, System.currentTimeMillis());
-				ticksSinceExport = Math.max(10, config.exportIntervalTicks());
+				if (diaryJournals.observe(title.getText(), rows, System.currentTimeMillis()))
+				{
+					ticksSinceExport = Math.max(10, config.exportIntervalTicks());
+				}
 			}
 		}
 
@@ -394,7 +397,7 @@ public class GielinorProfileSyncPlugin extends Plugin
 		}
 
 		int interval = Math.max(10, config.exportIntervalTicks());
-		if (ticksSinceExport < interval)
+		if (restoringAccount || ticksSinceExport < interval)
 		{
 			return;
 		}
@@ -991,7 +994,9 @@ public class GielinorProfileSyncPlugin extends Plugin
 	private void resetAccount(String rsn)
 	{
 		diaryJournals.resetAccount();
-		if (fileExecutor != null)
+		// Wait for this character's file before the first write can replace it.
+		restoringAccount = fileExecutor != null;
+		if (restoringAccount)
 		{
 			fileExecutor.execute(() -> {
 				Map<String, Object> saved;
@@ -999,22 +1004,28 @@ public class GielinorProfileSyncPlugin extends Plugin
 				{
 					saved = getExportStore().readAccount(rsn);
 				}
-				catch (IOException ex)
+				catch (IOException | RuntimeException ex)
 				{
-					log.debug("Could not restore diary observations", ex);
-					return;
+					log.debug("Could not restore account observations", ex);
+					saved = Collections.emptyMap();
 				}
-				Object raw = saved.get("achievementDiaries");
-				if (raw instanceof Map && rsn.equals(saved.get("rsn")))
-				{
-					Object journals = ((Map<?, ?>) raw).get("journalObservations");
-					clientThread.invokeLater(() -> {
-						if (rsn.equals(lastRsn))
+				Map<String, Object> profile = saved;
+				clientThread.invokeLater(() -> {
+					if (!rsn.equals(lastRsn))
+					{
+						return;
+					}
+					restoringAccount = false;
+					if (rsn.equals(profile.get("rsn")))
+					{
+						hunterRumours.restore(profile.get("hunterRumours"));
+						Object diaries = profile.get("achievementDiaries");
+						if (diaries instanceof Map)
 						{
-							diaryJournals.restore(journals);
+							diaryJournals.restore(((Map<?, ?>) diaries).get("journalObservations"));
 						}
-					});
-				}
+					}
+				});
 			});
 		}
 		ticksSinceModelSample = 0;

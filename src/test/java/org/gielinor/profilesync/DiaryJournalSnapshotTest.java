@@ -27,6 +27,19 @@ public class DiaryJournalSnapshotTest
 	}
 
 	@Test
+	public void onlyRequestsAnExportForChangedDiaryTasks()
+	{
+		DiaryJournalSnapshot journal = new DiaryJournalSnapshot();
+		List<String> rows = List.of("Ardougne tasks", "Easy", "Task");
+		assertFalse(journal.observe("Quest Journal", rows, 1));
+		assertFalse(journal.observe("Achievement Diary", List.of("Ardougne tasks", "Easy"), 2));
+		assertTrue(journal.observe("Achievement Diary", rows, 3));
+		assertFalse(journal.observe("Achievement Diary", rows, 4));
+		assertEquals(3L, ((Map<?, ?>) journal.snapshot().get("ardougne")).get("observedAt"));
+		assertTrue(journal.observe("Achievement Diary", List.of("Ardougne tasks", "Easy", "<str>Task"), 5));
+	}
+
+	@Test
 	public void retainsObservationsAndClearsForAnotherAccount()
 	{
 		DiaryJournalSnapshot journal = new DiaryJournalSnapshot();
